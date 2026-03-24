@@ -1,7 +1,34 @@
+## Part I - Model operationalization
 ### Model selection
+
 
 The notebook evaluates six candidate models, combining two algorithms (XGBoost and Logistic Regression), two feature configurations (full feature space and top 10 most relevant variables), and both balanced and unbalanced training setups.
 
 From those experiments, three conclusions stand out. First, there is no noticeable performance difference between XGBoost and Logistic Regression. Second, restricting the model to the 10 most important features does not materially reduce predictive performance. Third, class balancing improves the model's ability to detect delayed flights by increasing recall for the positive class (`delay = 1`).
 
 Based on those findings, the final production candidates are the balanced models trained on the top 10 features: `xgb_model_2` and `reg_model_2`. I selected `reg_model_2` as the production model because it preserves the predictive behavior observed in the notebook while providing a simpler, more interpretable, and easier-to-operationalize solution. Given the similar performance reported in the notebook, Logistic Regression offers a better trade-off for deployment in an API-based service, with lower implementation complexity and fewer operational dependencies than XGBoost.
+
+## Part II - API implementation
+
+### API implementation
+
+The model was operationalized through a FastAPI service, as required by the challenge. The API exposes two endpoints:
+
+- `GET /health`: returns a simple health-check response with `{"status": "OK"}`.
+- `POST /predict`: receives a batch of flights and returns delay predictions in the format `{"predict": [...]}`.
+
+For the prediction workflow, the service initializes a `DelayModel` instance from the historical dataset available in `data/data.csv`. The model is trained once at application startup and then reused for inference requests. This avoids unnecessary retraining during runtime and keeps the prediction path lightweight and deterministic.
+
+The request contract was modeled using Pydantic so the API can validate the expected payload structure before running inference. On top of that, I added domain validation for the three fields used by the model at serving time: `OPERA`, `TIPOVUELO`, and `MES`. Valid values are derived from the training dataset, which keeps the validation logic consistent with the data used to fit the model.
+
+If any incoming record contains values outside the supported domain, the service returns HTTP 400. This behavior was intentionally implemented to match the expected contract defined by the provided tests.
+
+From an implementation perspective, the API reuses the same preprocessing logic defined in `model.py`, ensuring consistency between training and inference. This avoids discrepancies between the offline modeling workflow and the online prediction path and keeps the solution easier to maintain.
+
+### Technical decisions
+
+- FastAPI was used because it is explicitly required by the challenge and provides a clean structure for request validation and endpoint definition.
+- The model is trained once at startup instead of per request, reducing latency and eliminating unnecessary computation during inference.
+- Validation is split into two layers: schema validation through Pydantic and business/domain validation against known dataset values.
+- The prediction endpoint depends on the same preprocessing pipeline implemented in `model.py`, which keeps the serving logic aligned with the training logic.
+- A compatible `anyio` version was pinned in `requirements.txt` to ensure the provided API tests run correctly with the current FastAPI/Starlette stack.
