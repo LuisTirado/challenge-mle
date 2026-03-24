@@ -52,3 +52,12 @@ Before public deployment, the containerized service was validated locally by:
 - calling `POST /predict` with a valid payload.
 
 This confirmed that the API behaves correctly inside the containerized runtime before moving to a cloud deployment target.
+
+### Public deployment
+
+The containerized API was deployed to Google Cloud Run using a public service configuration. The final deployed endpoint is:
+
+`https://challenge-mle-api-945078284144.us-central1.run.app`
+
+After deployment, the service was validated by calling both `/health` and `/predict` on the public URL. The deployment URL was then added to the `Makefile` so the stress test can target the live service, as required by the challenge.
+
