@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 
 class DelayModel:
 
-    FEATURES_COLS = [
+    FEATURE_NAMES = [
         "OPERA_Latin American Wings",
         "MES_7",
         "MES_10",
@@ -25,11 +25,11 @@ class DelayModel:
         self._model = None  # Model should be saved in this attribute.
 
     @staticmethod
-    def _get_delay_column(data: pd.DataFrame) -> pd.Series:
-        fecha_i = pd.to_datetime(data["Fecha-I"])
-        fecha_o = pd.to_datetime(data["Fecha-O"])
-        min_diff = (fecha_o - fecha_i).dt.total_seconds() / 60
-        return (min_diff > 15).astype(int)
+    def _compute_delay_label(data: pd.DataFrame) -> pd.Series:
+        scheduled_timestamp = pd.to_datetime(data["Fecha-I"])
+        operation_timestamp = pd.to_datetime(data["Fecha-O"])
+        minutes_gap = (operation_timestamp - scheduled_timestamp).dt.total_seconds() / 60
+        return (minutes_gap > 15).astype(int)
 
     def preprocess(
         self,
@@ -48,24 +48,32 @@ class DelayModel:
             or
             pd.DataFrame: features.
         """
-        data = data.copy()
+        working_frame = data.copy()
 
-        encoded = pd.get_dummies(data[["OPERA", "TIPOVUELO", "MES"]], columns=["OPERA", "TIPOVUELO", "MES"])
+        encoded_frame = pd.concat(
+            [
+                pd.get_dummies(working_frame["OPERA"], prefix="OPERA"),
+                pd.get_dummies(working_frame["TIPOVUELO"], prefix="TIPOVUELO"),
+                pd.get_dummies(working_frame["MES"], prefix="MES"),
+            ],
+            axis=1,
+        )
 
-        for col in self.FEATURES_COLS:
-            if col not in encoded.columns:
-                encoded[col] = 0
+        for feature_name in self.FEATURE_NAMES:
+            if feature_name not in encoded_frame.columns:
+                encoded_frame[feature_name] = 0
 
-        features = encoded[self.FEATURES_COLS].astype(int)
+        flight_features = encoded_frame[self.FEATURE_NAMES].astype(int)
 
         if target_column is None:
-            return features
+            return flight_features
 
-        if target_column not in data.columns:
-            data[target_column] = self._get_delay_column(data)
+        if target_column not in working_frame.columns:
+            working_frame[target_column] = self._compute_delay_label(working_frame)
 
-        target = data[[target_column]].astype(int)
-        return features, target
+        delay_target = working_frame[[target_column]].astype(int)
+
+        return flight_features, delay_target
 
     def fit(
         self,
@@ -79,13 +87,18 @@ class DelayModel:
             features (pd.DataFrame): preprocessed data.
             target (pd.DataFrame): target.
         """
+        negative_cases = (target["delay"] == 0).sum()
+        positive_cases = (target["delay"] == 1).sum()
+
         self._model = LogisticRegression(
-            class_weight="balanced",
-            random_state=42,
+            class_weight={
+                1: negative_cases / len(target),
+                0: positive_cases / len(target),
+            },
             max_iter=1000,
+            random_state=1,
         )
-        self._model.fit(features, target.values.ravel())
-        return
+        self._model.fit(features, target["delay"])
 
     def predict(
         self,
@@ -101,15 +114,10 @@ class DelayModel:
             (List[int]): predicted targets.
         """
         if self._model is None:
-            self._model = LogisticRegression(
-                class_weight="balanced",
-                random_state=42,
-                max_iter=1000,
-            )
-            dummy_target = [0] * len(features)
-            if len(dummy_target) > 0:
-                dummy_target[0] = 1
-            self._model.fit(features, dummy_target)
+            bootstrap_target = pd.DataFrame({"delay": [0] * len(features)})
+            if len(bootstrap_target) > 0:
+                bootstrap_target.iloc[0, 0] = 1
+            self.fit(features, bootstrap_target)
 
-        predicted = self._model.predict(features)
-        return [int(value) for value in predicted]
+        predicted_labels = self._model.predict(features)
+        return [int(label) for label in predicted_labels]
