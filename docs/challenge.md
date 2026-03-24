@@ -32,3 +32,23 @@ From an implementation perspective, the API reuses the same preprocessing logic 
 - Validation is split into two layers: schema validation through Pydantic and business/domain validation against known dataset values.
 - The prediction endpoint depends on the same preprocessing pipeline implemented in `model.py`, which keeps the serving logic aligned with the training logic.
 - A compatible `anyio` version was pinned in `requirements.txt` to ensure the provided API tests run correctly with the current FastAPI/Starlette stack.
+
+## Part III - Deployment
+
+### Containerization
+
+The API was containerized with Docker in order to create a reproducible runtime for deployment. The runtime image is based on `python:3.10-slim`, which keeps the container lightweight while staying compatible with the dependencies used in the project.
+
+The container setup installs only runtime dependencies from `requirements.txt`, copies the application source code and dataset, exposes port `8000`, and starts the service with Uvicorn using `challenge.api:app` as the ASGI entrypoint.
+
+A `.dockerignore` file was also added to exclude unnecessary local artifacts such as virtual environments, test caches, reports, and Git metadata. This reduces the Docker build context and keeps the image build process cleaner and more efficient.
+
+### Local validation
+
+Before public deployment, the containerized service was validated locally by:
+- building the image successfully,
+- running the container on port `8000`,
+- calling `GET /health`,
+- calling `POST /predict` with a valid payload.
+
+This confirmed that the API behaves correctly inside the containerized runtime before moving to a cloud deployment target.
