@@ -61,3 +61,23 @@ The containerized API was deployed to Google Cloud Run using a public service co
 
 After deployment, the service was validated by calling both `/health` and `/predict` on the public URL. The deployment URL was then added to the `Makefile` so the stress test can target the live service, as required by the challenge.
 
+## Part IV - CI/CD
+
+### Continuous Integration
+
+A GitHub Actions workflow was added under `.github/workflows/ci.yml` to automate validation of the application on every relevant code change. The CI pipeline is responsible for installing the project dependencies and running the provided automated tests for both the model and the API layers.
+
+This ensures that changes in `model.py`, `api.py`, dependency management, or request handling are validated automatically before being considered part of the release branch. The objective of this workflow is to keep the repository in a deployable state and reduce the risk of regressions across the main components of the solution.
+
+### Continuous Delivery
+
+A second GitHub Actions workflow was added under `.github/workflows/cd.yml` to automate the deployment process. The CD pipeline is triggered from the main release branch and performs the build and deployment steps required to publish the containerized API to Google Cloud Run.
+
+The workflow authenticates against Google Cloud, builds the Docker image, pushes it to Artifact Registry, and deploys the latest version of the service to Cloud Run. This keeps the deployment process reproducible and aligned with the runtime validated locally during Part III.
+
+### Operational considerations
+
+- CI and CD were intentionally separated so that validation and deployment responsibilities remain clearly isolated.
+- The release branch (`main`) was preserved as the official branch for production-ready code, while feature branches were used to keep the development history organized.
+- The deployment workflow depends on GitHub repository secrets for Google Cloud authentication, avoiding hardcoded credentials in the repository.
+- This setup provides a lightweight but production-aligned automation layer consistent with the scope of the challenge.
