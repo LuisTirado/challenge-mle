@@ -1,0 +1,7 @@
+### Model selection
+
+The notebook evaluates six candidate models, combining two algorithms (XGBoost and Logistic Regression), two feature configurations (full feature space and top 10 most relevant variables), and both balanced and unbalanced training setups.
+
+From those experiments, three conclusions stand out. First, there is no noticeable performance difference between XGBoost and Logistic Regression. Second, restricting the model to the 10 most important features does not materially reduce predictive performance. Third, class balancing improves the model's ability to detect delayed flights by increasing recall for the positive class (`delay = 1`).
+
+Based on those findings, the final production candidates are the balanced models trained on the top 10 features: `xgb_model_2` and `reg_model_2`. I selected `reg_model_2` as the production model because it preserves the predictive behavior observed in the notebook while providing a simpler, more interpretable, and easier-to-operationalize solution. Given the similar performance reported in the notebook, Logistic Regression offers a better trade-off for deployment in an API-based service, with lower implementation complexity and fewer operational dependencies than XGBoost.
