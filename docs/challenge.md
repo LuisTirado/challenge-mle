@@ -63,6 +63,8 @@ After deployment, the service was validated by calling both `/health` and `/pred
 
 ## Part IV - CI/CD
 
+> Correction, December 2026: these workflows were written in March 2026 and GitHub had no recorded runs of them until this branch. Statements below describe the design.
+
 ### Continuous Integration
 
 A GitHub Actions workflow was added under `.github/workflows/ci.yml` to automate validation of the application on every relevant code change. The CI pipeline is responsible for installing the project dependencies and running the provided automated tests for both the model and the API layers.
@@ -81,3 +83,29 @@ The workflow authenticates against Google Cloud, builds the Docker image, pushes
 - The release branch (`main`) was preserved as the official branch for production-ready code, while feature branches were used to keep the development history organized.
 - The deployment workflow depends on GitHub repository secrets for Google Cloud authentication, avoiding hardcoded credentials in the repository.
 - This setup provides a lightweight but production-aligned automation layer consistent with the scope of the challenge.
+
+## Part V - Held-out evaluation (added December 2026)
+
+The provided test fits on all the data and scores a part of it. `python -m challenge.evaluate` fits only on the training side of each split.
+
+| Measure, threshold 0.50 | Random split, 33% | October to December |
+|---|---|---|
+| ROC AUC | 0.640 | 0.586 |
+| Delayed flights caught | 68.8% | 51.0% |
+| Flagged flights that were delayed | 24.8% | 27.1% |
+| Accuracy | 55.0% | 57.9% |
+
+Five of the ten features are months. Trained on January to September, the model has never seen October, November or December set, so those columns carry no information. One year of data cannot separate seasonality from one-off events.
+
+### Fixes made with it
+
+- An empty batch returned HTTP 500. It now returns 400.
+- `predict()` on an unfitted model trained itself on invented labels. It now trains on the bundled data.
+- `make model-test` and `make api-test` failed from the root folder. They now run there.
+- Deployment waits for the tests and checks the live service afterwards.
+
+### Known limits
+
+- Dependencies are pinned to the versions of the original challenge and are old. Updating them needs its own change.
+- The service trains at start-up, which adds to a cold start of about 13 seconds.
+- Deployment uses a stored service account key. Workload identity federation would be safer.

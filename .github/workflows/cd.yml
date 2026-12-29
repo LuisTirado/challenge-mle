@@ -4,6 +4,14 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 env:
   PROJECT_ID: eng-blade-303322
@@ -13,12 +21,16 @@ env:
   IMAGE: challenge-api
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
   deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
 
     permissions:
       contents: read
-      id-token: write
 
     steps:
       - name: Checkout repository
@@ -53,3 +65,10 @@ jobs:
 
       - name: Show deployed URL
         run: echo "${{ steps.deploy.outputs.url }}"
+
+      - name: Smoke test the live service
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          curl --retry 10 --retry-delay 5 --retry-all-errors -fsS "$URL/health"
+          curl -fsS -H 'content-type: application/json' -d '{"flights":[{"OPERA":"Grupo LATAM","TIPOVUELO":"N","MES":7}]}' "$URL/predict"
