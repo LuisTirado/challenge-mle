@@ -27,19 +27,23 @@ STRESS_URL = https://challenge-mle-api-945078284144.us-central1.run.app
 .PHONY: stress-test
 stress-test:
 	# change stress url to your deployed app 
-	mkdir reports || true
+	mkdir -p reports
 	locust -f tests/stress/api_stress.py --print-stats --html reports/stress-test.html --run-time 60s --headless --users 100 --spawn-rate 1 -H $(STRESS_URL)
 
 .PHONY: model-test
 model-test:			## Run tests and coverage
-	mkdir reports || true
-	pytest --cov-config=.coveragerc --cov-report term --cov-report html:reports/html --cov-report xml:reports/coverage.xml --junitxml=reports/junit.xml --cov=challenge tests/model
+	mkdir -p reports
+	cd tests && python -m pytest --cov-report term --cov-report html:../reports/model-html --cov-report xml:../reports/model-coverage.xml --junitxml=../reports/model-junit.xml --cov=challenge model
 
 .PHONY: api-test
 api-test:			## Run tests and coverage
-	mkdir reports || true
-	pytest --cov-config=.coveragerc --cov-report term --cov-report html:reports/html --cov-report xml:reports/coverage.xml --junitxml=reports/junit.xml --cov=challenge tests/api
+	mkdir -p reports
+	cd tests && python -m pytest --cov-report term --cov-report html:../reports/api-html --cov-report xml:../reports/api-coverage.xml --junitxml=../reports/api-junit.xml --cov=challenge api
+
+.PHONY: evaluate
+evaluate:		## Held-out evaluation, random and chronological
+	python -m challenge.evaluate
 
 .PHONY: build
-build:			## Build locally the python artifact
-	python setup.py bdist_wheel
+build:			## Build the container image
+	docker build -t challenge-mle-api .

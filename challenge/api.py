@@ -47,6 +47,12 @@ trained_delay_model, valid_operators, valid_flight_types, valid_months = _build_
 
 
 def _validate_flights(flight_batch: List[FlightRecord]) -> None:
+    if not flight_batch:
+        raise fastapi.HTTPException(
+            status_code=400,
+            detail="flights must contain at least one flight"
+        )
+
     for flight in flight_batch:
         if flight.OPERA not in valid_operators:
             raise fastapi.HTTPException(

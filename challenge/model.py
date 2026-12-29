@@ -1,7 +1,10 @@
 import pandas as pd
 
+from pathlib import Path
 from typing import Tuple, Union, List
 from sklearn.linear_model import LogisticRegression
+
+DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "data.csv"
 
 
 class DelayModel:
@@ -114,10 +117,10 @@ class DelayModel:
             (List[int]): predicted targets.
         """
         if self._model is None:
-            bootstrap_target = pd.DataFrame({"delay": [0] * len(features)})
-            if len(bootstrap_target) > 0:
-                bootstrap_target.iloc[0, 0] = 1
-            self.fit(features, bootstrap_target)
+            # The challenge's tests call predict() on a new instance.
+            # Train on the bundled data instead of on made-up labels.
+            training_frame = pd.read_csv(DATA_PATH, low_memory=False)
+            self.fit(*self.preprocess(training_frame, target_column="delay"))
 
         predicted_labels = self._model.predict(features)
         return [int(label) for label in predicted_labels]
