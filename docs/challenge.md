@@ -102,7 +102,7 @@ Five of the ten features are months. Trained on January to September, the model 
 - An empty batch returned HTTP 500. It now returns 400.
 - `predict()` on an unfitted model trained itself on invented labels. It now trains on the bundled data.
 - `make model-test` and `make api-test` failed from the root folder. They now run there.
-- Deployment waits for the tests and checks the live service afterwards.
+- Deployment waits for the tests, tries the new revision without traffic, and returns to the previous revision if the public check fails. This workflow has not been run yet.
 
 ### Known limits
 

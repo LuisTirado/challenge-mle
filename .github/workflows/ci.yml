@@ -44,7 +44,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Build image
-        run: docker build -t api .
+        run: |
+          docker build -t api .
+          docker save api | gzip | wc -c | awk '{printf "compressed image: %.0f MB\n", $1/1e6}'
       - name: Smoke test
         run: |
           docker run -d --name api -p 8000:8000 api
