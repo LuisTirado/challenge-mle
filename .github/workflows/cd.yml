@@ -63,7 +63,6 @@ jobs:
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
 
       - name: Deploy the candidate without traffic
-        id: deploy
         uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.SERVICE }}
@@ -74,9 +73,9 @@ jobs:
           tag: candidate
 
       - name: Test the candidate
-        env:
-          URL: ${{ steps.deploy.outputs.url }}
         run: |
+          URL=$(gcloud run services describe "$SERVICE" --project "$PROJECT_ID" --region "$REGION" --format=json | jq -r '.status.traffic[] | select(.tag == "candidate") | .url')
+          test -n "$URL"
           curl --retry 10 --retry-delay 5 --retry-all-errors -fsS "$URL/health"
           curl -fsS -H 'content-type: application/json' -d '{"flights":[{"OPERA":"Grupo LATAM","TIPOVUELO":"N","MES":7}]}' "$URL/predict"
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{"flights":[]}' "$URL/predict")" = 400
